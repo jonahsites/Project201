@@ -1,5 +1,11 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
+import {
+  browserPopupRedirectResolver,
+  getAuth,
+  GoogleAuthProvider,
+  signInWithPopup,
+  signOut,
+} from 'firebase/auth';
 import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
@@ -73,8 +79,73 @@ export async function testConnection(): Promise<boolean> {
   }
 }
 
+export interface FormattedAuthError {
+  code: string;
+  message: string;
+  needsNewTab: boolean;
+}
+
+export function formatFirebaseAuthError(error: unknown): FormattedAuthError {
+  const errObj = error as { code?: string; message?: string } | null;
+  const code = errObj?.code || '';
+  const hostname = typeof window !== 'undefined' ? window.location.hostname : '';
+  const inIframe = typeof window !== 'undefined' && window.self !== window.top;
+
+  switch (code) {
+    case 'auth/unauthorized-domain':
+      return {
+        code,
+        message: `Google Sign-In is not authorized for "${hostname}". Open the Console on the authorized app URL or add "${hostname}" under Firebase Console → Authentication → Settings → Authorized domains.`,
+        needsNewTab: false,
+      };
+    case 'auth/web-storage-unsupported':
+    case 'auth/operation-not-supported-in-this-environment':
+      return {
+        code,
+        message: inIframe
+          ? 'Your browser is blocking third-party cookies/storage inside this embedded preview, which closes the Google Sign-In popup. Open the Console in a new browser tab to sign in.'
+          : 'Your browser is blocking storage/cookies required for Google Sign-In. Enable cookies for this site and try again.',
+        needsNewTab: inIframe,
+      };
+    case 'auth/popup-blocked':
+      return {
+        code,
+        message:
+          'Your browser blocked the Google Sign-In popup. Allow popups for this site or open the Console in a new browser tab.',
+        needsNewTab: inIframe,
+      };
+    case 'auth/popup-closed-by-user':
+      return {
+        code,
+        message: inIframe
+          ? 'The Google Sign-In window closed before completing. When running inside an embedded preview, strict browser privacy settings can auto-close auth popups — try opening the Console in a new tab.'
+          : 'The Google Sign-In window closed before sign-in finished. Click Sign in with Google to try again.',
+        needsNewTab: inIframe,
+      };
+    case 'auth/cancelled-popup-request':
+      return {
+        code,
+        message: 'A previous Google Sign-In popup was cancelled. Click Sign in with Google once more.',
+        needsNewTab: false,
+      };
+    case 'auth/network-request-failed':
+      return {
+        code,
+        message: 'Network error while reaching Google Sign-In. Check your connection and try again.',
+        needsNewTab: false,
+      };
+    default:
+      return {
+        code: code || 'auth/unknown',
+        message:
+          errObj?.message || 'Unable to complete Google Sign-In. Try opening the Console in a new tab.',
+        needsNewTab: inIframe,
+      };
+  }
+}
+
 export async function signInWithGoogle() {
-  return signInWithPopup(auth, googleProvider);
+  return signInWithPopup(auth, googleProvider, browserPopupRedirectResolver);
 }
 
 export async function signOutUser() {

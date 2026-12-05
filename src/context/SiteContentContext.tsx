@@ -14,6 +14,7 @@ import {
 import {
   auth,
   db,
+  formatFirebaseAuthError,
   handleFirestoreError,
   OperationType,
   signInWithGoogle,
@@ -50,8 +51,12 @@ interface SiteContentContextValue {
   user: User | null;
   authReady: boolean;
   isAdmin: boolean;
+  isSigningIn: boolean;
+  authError: string | null;
+  authNeedsNewTab: boolean;
   loginWithGoogle: () => Promise<void>;
   logout: () => Promise<void>;
+  clearAuthError: () => void;
 
   // Mode
   isConsoleMode: boolean;
@@ -240,6 +245,9 @@ export function SiteContentProvider({ children }: { children: React.ReactNode })
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState<boolean>(() =>
     Boolean(initialCachedDraft)
   );
+  const [isSigningIn, setIsSigningIn] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [authNeedsNewTab, setAuthNeedsNewTab] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
   const [publishError, setPublishError] = useState<string | null>(null);
   const [lastPublishedAt, setLastPublishedAt] = useState<string | null>(null);
@@ -269,6 +277,10 @@ export function SiteContentProvider({ children }: { children: React.ReactNode })
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (firebaseUser) => {
       setUser(firebaseUser);
+      if (firebaseUser) {
+        setAuthError(null);
+        setAuthNeedsNewTab(false);
+      }
       if (!firebaseUser || !firebaseUser.emailVerified) {
         setIsAdmin(false);
         setAuthReady(true);
@@ -883,11 +895,26 @@ export function SiteContentProvider({ children }: { children: React.ReactNode })
   }, [publishedSettings, publishedCustomPages]);
 
   const loginWithGoogle = useCallback(async () => {
+    if (isSigningIn) return;
     setPublishError(null);
-    await signInWithGoogle();
-  }, []);
+    setAuthError(null);
+    setAuthNeedsNewTab(false);
+    setIsSigningIn(true);
+    try {
+      await signInWithGoogle();
+    } catch (err) {
+      const formatted = formatFirebaseAuthError(err);
+      console.warn('Google Sign-In error:', formatted.code, err);
+      setAuthError(formatted.message);
+      setAuthNeedsNewTab(formatted.needsNewTab);
+    } finally {
+      setIsSigningIn(false);
+    }
+  }, [isSigningIn]);
 
   const logout = useCallback(async () => {
+    setAuthError(null);
+    setAuthNeedsNewTab(false);
     await signOutUser();
   }, []);
 
@@ -895,8 +922,15 @@ export function SiteContentProvider({ children }: { children: React.ReactNode })
     user,
     authReady,
     isAdmin,
+    isSigningIn,
+    authError,
+    authNeedsNewTab,
     loginWithGoogle,
     logout,
+    clearAuthError: () => {
+      setAuthError(null);
+      setAuthNeedsNewTab(false);
+    },
     isConsoleMode,
     setIsConsoleMode,
     consoleEditMode,

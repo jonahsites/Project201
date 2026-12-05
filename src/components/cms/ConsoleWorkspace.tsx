@@ -45,8 +45,12 @@ export default function ConsoleWorkspace({
     user,
     authReady,
     isAdmin,
+    isSigningIn,
+    authError,
+    authNeedsNewTab,
     loginWithGoogle,
     logout,
+    clearAuthError,
     consoleEditMode,
     setConsoleEditMode,
     activeSettings,
@@ -69,6 +73,11 @@ export default function ConsoleWorkspace({
     discardDraftChanges,
     clearPublishError,
   } = useSiteContent();
+
+  const isInEmbeddedFrame =
+    typeof window !== 'undefined' && window.self !== window.top;
+  const standaloneConsoleUrl =
+    typeof window !== 'undefined' ? `${window.location.origin}/console` : '/console';
 
   const [sidebarTab, setSidebarTab] = useState<'pages' | 'site' | 'media'>('pages');
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -304,12 +313,64 @@ export default function ConsoleWorkspace({
                   </p>
                   <button
                     type="button"
+                    disabled={isSigningIn}
                     onClick={loginWithGoogle}
-                    className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
+                    className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                   >
-                    <LogIn className="w-3.5 h-3.5" />
-                    <span>Sign in with Google</span>
+                    {isSigningIn ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <span>Signing in...</span>
+                      </>
+                    ) : (
+                      <>
+                        <LogIn className="w-3.5 h-3.5" />
+                        <span>Sign in with Google</span>
+                      </>
+                    )}
                   </button>
+
+                  {authError && (
+                    <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-red-800 text-[11px] leading-relaxed space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-start gap-1.5">
+                          <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-red-600" />
+                          <span>{authError}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={clearAuthError}
+                          className="p-0.5 rounded hover:bg-red-100 cursor-pointer shrink-0"
+                          title="Dismiss"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                      {(authNeedsNewTab || isInEmbeddedFrame) && (
+                        <a
+                          href={standaloneConsoleUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md bg-white border border-red-200 text-red-800 hover:bg-red-100 font-semibold text-[11px]"
+                        >
+                          <ExternalLink className="w-3 h-3" />
+                          <span>Open Console in New Tab</span>
+                        </a>
+                      )}
+                    </div>
+                  )}
+
+                  {!authError && isInEmbeddedFrame && (
+                    <a
+                      href={standaloneConsoleUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 text-[11px] font-medium"
+                    >
+                      <ExternalLink className="w-3 h-3" />
+                      <span>Open Console in New Tab</span>
+                    </a>
+                  )}
                 </div>
               )}
             </div>
