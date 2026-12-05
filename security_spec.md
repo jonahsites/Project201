@@ -1,7 +1,7 @@
 # Firestore Security Specification (`/console` CMS)
 
 ## 1. Data Invariants
-1. **Admin-Only Mutations**: Only verified admins (`request.auth.token.email_verified == true` AND either listed in `/admins/{uid}` or matching the bootstrapped owner email `jadovdav@gmail.com`) may create, update, or delete documents in `site_settings`, `custom_pages`, `media_assets`, or `admins`.
+1. **Admin-Only Mutations**: Only verified admins (`request.auth.token.email_verified == true` AND either listed in `/admins/{uid}` or matching an authorized admin email `jadovdav@gmail.com` or `shawn@project201.org`) may create, update, or delete documents in `site_settings`, `custom_pages`, `media_assets`, or `admins`.
 2. **Public Website Read Isolation**:
    - `site_settings/{settingId}`: Public `get` is permitted only for `settingId == 'published'` (no blanket `list` for non-admins).
    - `custom_pages/{pageId}`: Public `get` and `list` are permitted only when `resource.data.published == true`. Draft/unpublished pages are readable only by admins.
@@ -17,7 +17,7 @@
 ## 2. Dirty Dozen Attack Payloads (All Must Return `PERMISSION_DENIED`)
 1. **Unauthenticated Write to `site_settings/published`**: Anonymous client attempts `setDoc(doc(db, 'site_settings', 'published'), ...)`.
 2. **Non-Admin Authenticated Write to `site_settings/published`**: Signed-in standard user attempts `updateDoc` on `site_settings/published`.
-3. **Unverified Admin Email Spoof**: User with `email == 'jadovdav@gmail.com'` and `email_verified == false` attempts to write `custom_pages/test`.
+3. **Unverified Admin Email Spoof**: User with `email == 'jadovdav@gmail.com'` or `'shawn@project201.org'` and `email_verified == false` attempts to write `custom_pages/test`.
 4. **Shadow Field Injection on `site_settings/published`**: Admin attempts to inject an extra key `shadowAdmin: true` not in `hasOnly(...)`.
 5. **ID Poisoning on `custom_pages`**: Admin attempts to create `/custom_pages/../../evil` or 200-char ID failing `isValidId()`.
 6. **Public Read of Unpublished Custom Page**: Unauthenticated visitor attempts `getDoc` on a `custom_pages` doc where `published == false`.

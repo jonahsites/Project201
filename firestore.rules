@@ -28,9 +28,15 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.email_verified == true;
     }
 
+    function isAuthorizedAdminEmail() {
+      return 'email' in request.auth.token
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() in ['jadovdav@gmail.com', 'shawn@project201.org'];
+    }
+
     function isAdmin() {
       return isVerifiedUser() && (
-        request.auth.token.email == 'jadovdav@gmail.com' ||
+        isAuthorizedAdminEmail() ||
         exists(/databases/$(database)/documents/admins/$(request.auth.uid))
       );
     }
@@ -140,50 +146,53 @@ service cloud.firestore {
     match /site_settings/{settingId} {
       allow get: if isValidId(settingId) && (settingId == 'published' || isAdmin());
       allow list: if isAdmin();
-      allow create: if isAdmin() && isValidId(settingId) && isValidSiteSettings(incoming(), settingId);
-      allow update: if isAdmin() && isValidId(settingId) && isValidSiteSettings(incoming(), settingId)
+      allow create: if isValidId(settingId) && isValidSiteSettings(incoming(), settingId) && isAdmin();
+      allow update: if isValidId(settingId) && isValidSiteSettings(incoming(), settingId)
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'brandName', 'logoUrl', 'announcementBadge', 'announcementText',
           'announcementCta', 'announcementVisible', 'pagesOrder', 'hiddenPages',
           'pageLabels', 'textOverrides', 'imageOverrides', 'updatedBy', 'updatedAt'
-        ]);
-      allow delete: if isAdmin() && isValidId(settingId);
+        ])
+        && isAdmin();
+      allow delete: if isValidId(settingId) && isAdmin();
     }
 
     // Custom template pages created in /console
     match /custom_pages/{pageId} {
       allow get: if isValidId(pageId) && (existing().published == true || isAdmin());
       allow list: if resource.data.published == true || isAdmin();
-      allow create: if isAdmin() && isValidId(pageId) && isValidCustomPage(incoming(), pageId)
+      allow create: if isValidId(pageId) && isValidCustomPage(incoming(), pageId)
         && incoming().ownerId == request.auth.uid
-        && incoming().createdAt == request.time;
-      allow update: if isAdmin() && isValidId(pageId) && isValidCustomPage(incoming(), pageId)
+        && incoming().createdAt == request.time
+        && isAdmin();
+      allow update: if isValidId(pageId) && isValidCustomPage(incoming(), pageId)
         && incoming().ownerId == existing().ownerId
         && incoming().createdAt == existing().createdAt
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'slug', 'title', 'templateType', 'published', 'showInNav',
           'heroEyebrow', 'heroTitle', 'heroSubtitle', 'heroImage', 'ctaLabel',
           'ctaTarget', 'sectionTitle', 'sectionBody', 'sectionImage', 'cards', 'updatedAt'
-        ]);
-      allow delete: if isAdmin() && isValidId(pageId);
+        ])
+        && isAdmin();
+      allow delete: if isValidId(pageId) && isAdmin();
     }
 
     // Uploaded image assets
     match /media_assets/{assetId} {
       allow get: if isValidId(assetId) && (existing().isPublic == true || isAdmin());
       allow list: if resource.data.isPublic == true || isAdmin();
-      allow create: if isAdmin() && isValidId(assetId) && isValidMediaAsset(incoming(), assetId);
+      allow create: if isValidId(assetId) && isValidMediaAsset(incoming(), assetId) && isAdmin();
       allow update: if false;
-      allow delete: if isAdmin() && isValidId(assetId);
+      allow delete: if isValidId(assetId) && isAdmin();
     }
 
     // Authorized console administrators
     match /admins/{adminUid} {
       allow get: if isValidId(adminUid) && (isAdmin() || (isVerifiedUser() && request.auth.uid == adminUid));
       allow list: if isAdmin();
-      allow create: if isAdmin() && isValidId(adminUid) && isValidAdminUser(incoming(), adminUid);
+      allow create: if isValidId(adminUid) && isValidAdminUser(incoming(), adminUid) && isAdmin();
       allow update: if false;
-      allow delete: if isAdmin() && isValidId(adminUid);
+      allow delete: if isValidId(adminUid) && isAdmin();
     }
   }
 }

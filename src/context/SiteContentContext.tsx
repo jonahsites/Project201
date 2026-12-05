@@ -117,7 +117,34 @@ interface SiteContentContextValue {
 const SiteContentContext = createContext<SiteContentContextValue | null>(null);
 
 const LOCAL_PUBLISHED_CACHE_KEY = 'p201_cms_published_cache_v1';
+const LOCAL_DRAFT_CACHE_KEY = 'p201_cms_draft_cache_v1';
 const LOCAL_ASSETS_CACHE_KEY = 'p201_cms_local_assets_v1';
+
+const AUTHORIZED_ADMIN_EMAILS = ['jadovdav@gmail.com', 'shawn@project201.org'];
+
+interface CachedDraftState {
+  draftSettings: SiteSettingsData;
+  draftCustomPages: CustomPageData[];
+  deletedCustomPageIds: string[];
+}
+
+function readCachedDraftState(): CachedDraftState | null {
+  try {
+    const raw = localStorage.getItem(LOCAL_DRAFT_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<CachedDraftState>;
+    if (!parsed || !parsed.draftSettings) return null;
+    return {
+      draftSettings: normalizeSettings(parsed.draftSettings),
+      draftCustomPages: Array.isArray(parsed.draftCustomPages) ? parsed.draftCustomPages : [],
+      deletedCustomPageIds: Array.isArray(parsed.deletedCustomPageIds)
+        ? parsed.deletedCustomPageIds
+        : [],
+    };
+  } catch {
+    return null;
+  }
+}
 
 function normalizeSettings(raw: Partial<SiteSettingsData> | null | undefined): SiteSettingsData {
   const baseOrder = Array.isArray(raw?.pagesOrder) && raw.pagesOrder.length > 0
@@ -185,13 +212,19 @@ export function SiteContentProvider({ children }: { children: React.ReactNode })
     return normalizeSettings(DEFAULT_SITE_SETTINGS);
   });
 
+  const initialCachedDraft = useMemo(() => readCachedDraftState(), []);
+
   const [draftSettings, setDraftSettings] = useState<SiteSettingsData>(() =>
-    normalizeSettings(publishedSettings)
+    initialCachedDraft ? initialCachedDraft.draftSettings : normalizeSettings(publishedSettings)
   );
 
   const [publishedCustomPages, setPublishedCustomPages] = useState<CustomPageData[]>([]);
-  const [draftCustomPages, setDraftCustomPages] = useState<CustomPageData[]>([]);
-  const [deletedCustomPageIds, setDeletedCustomPageIds] = useState<string[]>([]);
+  const [draftCustomPages, setDraftCustomPages] = useState<CustomPageData[]>(() =>
+    initialCachedDraft ? initialCachedDraft.draftCustomPages : []
+  );
+  const [deletedCustomPageIds, setDeletedCustomPageIds] = useState<string[]>(() =>
+    initialCachedDraft ? initialCachedDraft.deletedCustomPageIds : []
+  );
 
   const [firestoreAssets, setFirestoreAssets] = useState<MediaAssetData[]>([]);
   const [pendingLocalAssets, setPendingLocalAssets] = useState<MediaAssetData[]>(() => {
@@ -204,13 +237,33 @@ export function SiteContentProvider({ children }: { children: React.ReactNode })
     return [];
   });
 
-  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState<boolean>(() =>
+    Boolean(initialCachedDraft)
+  );
   const [isPublishing, setIsPublishing] = useState(false);
   const [publishError, setPublishError] = useState<string | null>(null);
   const [lastPublishedAt, setLastPublishedAt] = useState<string | null>(null);
 
   const [activeTextEdit, setActiveTextEdit] = useState<ActiveTextEditTarget | null>(null);
   const [activeImageEdit, setActiveImageEdit] = useState<ActiveImageEditTarget | null>(null);
+
+  // Persist local unpublished drafts so edits survive page reloads or Google auth redirects
+  useEffect(() => {
+    try {
+      if (hasUnsavedChanges) {
+        const payload: CachedDraftState = {
+          draftSettings,
+          draftCustomPages,
+          deletedCustomPageIds,
+        };
+        localStorage.setItem(LOCAL_DRAFT_CACHE_KEY, JSON.stringify(payload));
+      } else {
+        localStorage.removeItem(LOCAL_DRAFT_CACHE_KEY);
+      }
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [hasUnsavedChanges, draftSettings, draftCustomPages, deletedCustomPageIds]);
 
   // Auth listener
   useEffect(() => {
@@ -221,7 +274,8 @@ export function SiteContentProvider({ children }: { children: React.ReactNode })
         setAuthReady(true);
         return;
       }
-      if (firebaseUser.email === 'jadovdav@gmail.com') {
+      const normalizedEmail = (firebaseUser.email || '').trim().toLowerCase();
+      if (AUTHORIZED_ADMIN_EMAILS.includes(normalizedEmail)) {
         setIsAdmin(true);
         setAuthReady(true);
         return;
@@ -792,6 +846,11 @@ export function SiteContentProvider({ children }: { children: React.ReactNode })
 
       setDeletedCustomPageIds([]);
       setHasUnsavedChanges(false);
+      try {
+        localStorage.removeItem(LOCAL_DRAFT_CACHE_KEY);
+      } catch {
+        // ignore
+      }
       setLastPublishedAt(new Date().toLocaleTimeString());
       return true;
     } catch (err) {
@@ -815,6 +874,11 @@ export function SiteContentProvider({ children }: { children: React.ReactNode })
     setDraftCustomPages(publishedCustomPages);
     setDeletedCustomPageIds([]);
     setHasUnsavedChanges(false);
+    try {
+      localStorage.removeItem(LOCAL_DRAFT_CACHE_KEY);
+    } catch {
+      // ignore
+    }
     setPublishError(null);
   }, [publishedSettings, publishedCustomPages]);
 
