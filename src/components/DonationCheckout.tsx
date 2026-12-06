@@ -8,9 +8,15 @@ interface DonationCheckoutProps {
   isOpen: boolean;
   onClose: () => void;
   initialAmount?: string;
+  onSuccessNavigate?: (amount: string) => void;
 }
 
-export const DonationCheckout = ({ isOpen, onClose, initialAmount = "25" }: DonationCheckoutProps) => {
+export const DonationCheckout = ({
+  isOpen,
+  onClose,
+  initialAmount = "25",
+  onSuccessNavigate,
+}: DonationCheckoutProps) => {
   const [step, setStep] = useState(1);
   const [amount, setAmount] = useState(initialAmount);
   const [isAnonymous, setIsAnonymous] = useState(false);
@@ -45,7 +51,11 @@ export const DonationCheckout = ({ isOpen, onClose, initialAmount = "25" }: Dona
       isAnonymous
     });
     setMailtoUri(result.mailtoUri);
-    setIsSubmitted(true);
+    if (onSuccessNavigate) {
+      onSuccessNavigate(amount);
+    } else {
+      setIsSubmitted(true);
+    }
   };
 
   if (!isOpen) return null;

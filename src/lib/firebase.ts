@@ -144,6 +144,13 @@ export function formatFirebaseAuthError(error: unknown): FormattedAuthError {
   }
 }
 
+export function toAdminEmailDocId(email: string): string {
+  return email
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '_');
+}
+
 export async function signInWithGoogle() {
   return signInWithPopup(auth, googleProvider, browserPopupRedirectResolver);
 }

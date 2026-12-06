@@ -78,6 +78,16 @@ export interface MediaAssetData {
   createdAt?: unknown;
 }
 
+export interface AdminEmailInvite {
+  id: string;
+  email: string;
+  label: string;
+  role: 'admin';
+  addedBy: string;
+  addedByEmail: string;
+  createdAt?: unknown;
+}
+
 export const DEFAULT_PAGE_LABELS: Record<BuiltinPageSlug, string> = {
   home: 'Home',
   about: 'About',

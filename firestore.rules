@@ -28,16 +28,28 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.email_verified == true;
     }
 
+    function emailDocId(email) {
+      return email.lower().replace('[^a-z0-9]', '_');
+    }
+
     function isAuthorizedAdminEmail() {
       return 'email' in request.auth.token
         && request.auth.token.email is string
         && request.auth.token.email.lower() in ['jadovdav@gmail.com', 'shawn@project201.org'];
     }
 
+    function hasInvitedAdminEmail() {
+      return 'email' in request.auth.token
+        && request.auth.token.email is string
+        && exists(/databases/$(database)/documents/admin_emails/$(emailDocId(request.auth.token.email)))
+        && get(/databases/$(database)/documents/admin_emails/$(emailDocId(request.auth.token.email))).data.email == request.auth.token.email.lower();
+    }
+
     function isAdmin() {
       return isVerifiedUser() && (
         isAuthorizedAdminEmail() ||
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        hasInvitedAdminEmail()
       );
     }
 
@@ -137,6 +149,20 @@ service cloud.firestore {
       && data.createdAt is timestamp && data.createdAt == request.time;
     }
 
+    function isValidAdminEmailInvite(data, inviteId) {
+      return data.keys().hasAll(['id', 'email', 'label', 'role', 'addedBy', 'addedByEmail', 'createdAt'])
+      && data.keys().hasOnly(['id', 'email', 'label', 'role', 'addedBy', 'addedByEmail', 'createdAt'])
+      && data.id is string && data.id == inviteId && data.id.size() <= 128
+      && data.email is string && data.email.size() >= 5 && data.email.size() <= 160
+      && data.email == data.email.lower()
+      && data.id == emailDocId(data.email)
+      && data.label is string && data.label.size() <= 80
+      && data.role is string && data.role == 'admin'
+      && data.addedBy is string && data.addedBy == request.auth.uid && data.addedBy.size() <= 128
+      && data.addedByEmail is string && data.addedByEmail.size() <= 160
+      && data.createdAt is timestamp && data.createdAt == request.time;
+    }
+
     // Connection check document (read-only)
     match /test/connection {
       allow get: if true;
@@ -186,13 +212,25 @@ service cloud.firestore {
       allow delete: if isValidId(assetId) && isAdmin();
     }
 
-    // Authorized console administrators
+    // Authorized console administrators (UID-keyed)
     match /admins/{adminUid} {
       allow get: if isValidId(adminUid) && (isAdmin() || (isVerifiedUser() && request.auth.uid == adminUid));
       allow list: if isAdmin();
       allow create: if isValidId(adminUid) && isValidAdminUser(incoming(), adminUid) && isAdmin();
       allow update: if false;
       allow delete: if isValidId(adminUid) && isAdmin();
+    }
+
+    // Authorized console administrator emails (email-keyed for instant handoff/invites)
+    match /admin_emails/{inviteId} {
+      allow get: if isValidId(inviteId) && (
+        isAdmin() ||
+        (isVerifiedUser() && 'email' in request.auth.token && request.auth.token.email is string && inviteId == emailDocId(request.auth.token.email))
+      );
+      allow list: if isAdmin();
+      allow create: if isValidId(inviteId) && isValidAdminEmailInvite(incoming(), inviteId) && isAdmin();
+      allow update: if false;
+      allow delete: if isValidId(inviteId) && isAdmin();
     }
   }
 }

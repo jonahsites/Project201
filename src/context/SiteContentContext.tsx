@@ -4,6 +4,7 @@ import {
   collection,
   doc,
   getDoc,
+  limit,
   onSnapshot,
   query,
   serverTimestamp,
@@ -19,8 +20,10 @@ import {
   OperationType,
   signInWithGoogle,
   signOutUser,
+  toAdminEmailDocId,
 } from '../lib/firebase';
 import {
+  AdminEmailInvite,
   BUILTIN_PAGES,
   CustomPageCard,
   CustomPageData,
@@ -112,6 +115,12 @@ interface SiteContentContextValue {
   // Media Uploads
   uploadImageAsset: (file: File) => Promise<MediaAssetData>;
   deleteImageAsset: (assetId: string) => Promise<void>;
+
+  // Admin Access Transfer & Management
+  bootstrapAdminEmails: string[];
+  adminInvites: AdminEmailInvite[];
+  addAdminInvite: (email: string, label?: string) => Promise<void>;
+  removeAdminInvite: (inviteId: string) => Promise<void>;
 
   // Publish / Discard
   publishAllChanges: () => Promise<boolean>;
@@ -251,6 +260,7 @@ export function SiteContentProvider({ children }: { children: React.ReactNode })
   const [isPublishing, setIsPublishing] = useState(false);
   const [publishError, setPublishError] = useState<string | null>(null);
   const [lastPublishedAt, setLastPublishedAt] = useState<string | null>(null);
+  const [adminInvites, setAdminInvites] = useState<AdminEmailInvite[]>([]);
 
   const [activeTextEdit, setActiveTextEdit] = useState<ActiveTextEditTarget | null>(null);
   const [activeImageEdit, setActiveImageEdit] = useState<ActiveImageEditTarget | null>(null);
@@ -293,8 +303,19 @@ export function SiteContentProvider({ children }: { children: React.ReactNode })
         return;
       }
       try {
-        const adminSnap = await getDoc(doc(db, 'admins', firebaseUser.uid));
-        setIsAdmin(adminSnap.exists());
+        const [adminSnap, inviteSnap] = await Promise.all([
+          getDoc(doc(db, 'admins', firebaseUser.uid)),
+          normalizedEmail
+            ? getDoc(doc(db, 'admin_emails', toAdminEmailDocId(normalizedEmail)))
+            : Promise.resolve(null),
+        ]);
+        const hasUidAdmin = adminSnap.exists();
+        const hasEmailInvite = Boolean(
+          inviteSnap &&
+            inviteSnap.exists() &&
+            (inviteSnap.data()?.email || '').toLowerCase() === normalizedEmail
+        );
+        setIsAdmin(hasUidAdmin || hasEmailInvite);
       } catch {
         setIsAdmin(false);
       } finally {
@@ -303,6 +324,28 @@ export function SiteContentProvider({ children }: { children: React.ReactNode })
     });
     return () => unsub();
   }, []);
+
+  // Subscribe to authorized admin email invites (admins only)
+  useEffect(() => {
+    if (!authReady || !isAdmin) {
+      setAdminInvites([]);
+      return;
+    }
+    const q = query(collection(db, 'admin_emails'), limit(100));
+    const unsub = onSnapshot(
+      q,
+      (snapshot) => {
+        const list: AdminEmailInvite[] = snapshot.docs.map(
+          (d) => d.data() as AdminEmailInvite
+        );
+        setAdminInvites(list);
+      },
+      (err) => {
+        console.warn('Admin invites listener notice:', err.message);
+      }
+    );
+    return () => unsub();
+  }, [authReady, isAdmin]);
 
   // Subscribe to published site settings
   useEffect(() => {
@@ -918,6 +961,50 @@ export function SiteContentProvider({ children }: { children: React.ReactNode })
     await signOutUser();
   }, []);
 
+  const addAdminInvite = useCallback(
+    async (emailInput: string, labelInput?: string) => {
+      if (!user || !isAdmin) {
+        throw new Error('Sign in as an authorized administrator first.');
+      }
+      const normalized = emailInput.trim().toLowerCase();
+      if (!normalized || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
+        throw new Error('Please enter a valid Google account email address.');
+      }
+      const inviteId = toAdminEmailDocId(normalized);
+      const cleanLabel = (labelInput || '').trim().slice(0, 80);
+      const path = `admin_emails/${inviteId}`;
+      try {
+        await setDoc(doc(db, 'admin_emails', inviteId), {
+          id: inviteId,
+          email: normalized.slice(0, 160),
+          label: cleanLabel || 'Website Admin',
+          role: 'admin',
+          addedBy: user.uid,
+          addedByEmail: (user.email || '').slice(0, 160),
+          createdAt: serverTimestamp(),
+        });
+      } catch (err) {
+        handleFirestoreError(err, OperationType.CREATE, path);
+      }
+    },
+    [user, isAdmin]
+  );
+
+  const removeAdminInvite = useCallback(
+    async (inviteId: string) => {
+      if (!user || !isAdmin) {
+        throw new Error('Sign in as an authorized administrator first.');
+      }
+      const path = `admin_emails/${inviteId}`;
+      try {
+        await deleteDoc(doc(db, 'admin_emails', inviteId));
+      } catch (err) {
+        handleFirestoreError(err, OperationType.DELETE, path);
+      }
+    },
+    [user, isAdmin]
+  );
+
   const value: SiteContentContextValue = {
     user,
     authReady,
@@ -972,6 +1059,10 @@ export function SiteContentProvider({ children }: { children: React.ReactNode })
     deleteCustomPage,
     uploadImageAsset,
     deleteImageAsset,
+    bootstrapAdminEmails: AUTHORIZED_ADMIN_EMAILS,
+    adminInvites,
+    addAdminInvite,
+    removeAdminInvite,
     publishAllChanges,
     discardDraftChanges,
     clearPublishError: () => setPublishError(null),

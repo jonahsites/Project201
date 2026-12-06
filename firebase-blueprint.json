@@ -267,6 +267,43 @@
         }
       },
       "required": ["uid", "email", "role", "addedBy", "createdAt"]
+    },
+    "AdminEmailInvite": {
+      "title": "AdminEmailInvite",
+      "description": "Authorized administrator email allowlist record for handing off or sharing /console publishing access.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        },
+        "addedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "addedByEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "email", "label", "role", "addedBy", "addedByEmail", "createdAt"]
     }
   },
   "firestore": {
@@ -285,6 +322,10 @@
     "/admins/{adminUid}": {
       "schema": { "$ref": "#/entities/AdminUser" },
       "description": "Authorized /console administrators."
+    },
+    "/admin_emails/{inviteId}": {
+      "schema": { "$ref": "#/entities/AdminEmailInvite" },
+      "description": "Email-based /console administrator authorizations managed by admins."
     }
   }
 }

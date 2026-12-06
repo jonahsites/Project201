@@ -1,22 +1,131 @@
 import React from 'react';
-import { motion } from 'motion/react';
-import { 
-  Award, 
-  ShieldCheck, 
-  BookOpen, 
-  Users, 
-  User, 
-  Heart, 
-  CheckCircle2, 
-  Activity, 
-  ChevronRight,
+import {
+  Award,
+  ShieldCheck,
+  Users,
+  User,
+  CheckCircle2,
+  Activity,
   ClipboardList,
-  Sparkles,
-  Play
+  Plus,
+  Trash2,
+  ImagePlus,
 } from 'lucide-react';
 import { EditableImage, EditableText } from './cms/Editable';
+import { useSiteContent } from '../context/SiteContentContext';
+
+interface MemberDefaults {
+  initials: string;
+  name: string;
+  role: string;
+  bio: string;
+}
+
+const DEFAULT_BOARD_IDS = ['0', '1', '2'];
+const DEFAULT_BOARD_MEMBERS: Record<string, MemberDefaults> = {
+  '0': {
+    initials: 'M.R',
+    name: 'Michael Rodriguez',
+    role: 'Board Chairman / Treasurer',
+    bio: 'Brings over 12 years of executive operations experience to oversee compliance, fiduciary structure, grant distributions, and strategic corporate alliances.',
+  },
+  '1': {
+    initials: 'S.J',
+    name: 'Sarah Jenkins, LCSW',
+    role: 'Board Trustee / Clinical Liaison',
+    bio: 'Licensed Clinical Social Worker overseeing youth developmental safety, trauma-informed coaching alignments, and mental health gatekeeper standards compliance.',
+  },
+  '2': {
+    initials: 'M.T',
+    name: 'Marcus Thompson',
+    role: 'Board Secretary & Schools Liaison',
+    bio: 'Coordinates academic pathways, local school board alignments, and CMO casework intake operations across Bergen and Hudson counties.',
+  },
+};
+
+const DEFAULT_STAFF_IDS = ['0', '1'];
+const DEFAULT_STAFF_MEMBERS: Record<string, MemberDefaults> = {
+  '0': {
+    initials: 'D.V',
+    name: 'Coach Derrick Vance',
+    role: 'Head Boxing Trainer & Safety Coach',
+    bio: 'USA Boxing certified trainer guiding youth through intense cardio drills, focus pads, and technique courses while tracking mental stamina and discipline.',
+  },
+  '1': {
+    initials: 'A.L',
+    name: 'Coach Alex Logan',
+    role: 'Youth Outreach Specialist & Behavior Coach',
+    bio: 'Leads student mentor group huddles. Alex focuses on daily calendar routines, behavioral journals, and school-to-home consistency coordinates.',
+  },
+};
+
+function parseMemberIds(raw: string, fallback: string[]): string[] {
+  const trimmed = raw.trim();
+  if (trimmed === '__none__') return [];
+  if (!trimmed) return fallback;
+  return trimmed
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0 && s !== '__none__');
+}
 
 export default function AboutPage() {
+  const {
+    getText,
+    setText,
+    activeSettings,
+    isConsoleMode,
+    consoleEditMode,
+    setActiveImageEdit,
+  } = useSiteContent();
+  const canEdit = isConsoleMode && consoleEditMode;
+
+  const boardIds = parseMemberIds(
+    getText('about.board.ids', DEFAULT_BOARD_IDS.join(',')),
+    DEFAULT_BOARD_IDS
+  );
+  const staffIds = parseMemberIds(
+    getText('about.staff.ids', DEFAULT_STAFF_IDS.join(',')),
+    DEFAULT_STAFF_IDS
+  );
+
+  const handleAddBoardMember = () => {
+    const newId = `b${Date.now().toString(36)}`;
+    const nextIds = [...boardIds, newId];
+    setText('about.board.ids', nextIds.join(','));
+    setText(`about.board.${newId}.initials`, 'N.M');
+    setText(`about.board.${newId}.name`, 'New Board Member');
+    setText(`about.board.${newId}.role`, 'Board Member / Advisor');
+    setText(
+      `about.board.${newId}.bio`,
+      'Click to edit this board member bio, credentials, and community role.'
+    );
+  };
+
+  const handleRemoveBoardMember = (idToRemove: string) => {
+    const nextIds = boardIds.filter((id) => id !== idToRemove);
+    setText('about.board.ids', nextIds.length > 0 ? nextIds.join(',') : '__none__');
+  };
+
+  const handleAddStaffMember = () => {
+    const newId = `s${Date.now().toString(36)}`;
+    const nextIds = [...staffIds, newId];
+    setText('about.staff.ids', nextIds.join(','));
+    setText(`about.staff.${newId}.initials`, 'N.S');
+    setText(`about.staff.${newId}.name`, 'New Coach / Staff');
+    setText(`about.staff.${newId}.role`, 'Youth Mentor & Coach');
+    setText(
+      `about.staff.${newId}.bio`,
+      'Click to edit this staff member profile, certifications, and program responsibilities.'
+    );
+  };
+
+  const handleRemoveStaffMember = (idToRemove: string) => {
+    const nextIds = staffIds.filter((id) => id !== idToRemove);
+    setText('about.staff.ids', nextIds.length > 0 ? nextIds.join(',') : '__none__');
+  };
+
+  const founderPhoto = activeSettings.imageOverrides['about.founder.photo'];
   const storyPoints = [
     {
       title: "It Started With One Parent",
@@ -317,16 +426,49 @@ export default function AboutPage() {
             <div className="absolute top-0 right-0 w-64 h-64 bg-brand-light-blue/5 rounded-full blur-3xl pointer-events-none" />
             
             <div className="flex flex-col md:flex-row gap-12 items-center">
-              {/* Leader Avatar */}
+              {/* Leader Avatar / Editable Portrait */}
               <div className="w-48 h-48 md:w-56 md:h-56 shrink-0 relative">
                 <div className="w-full h-full rounded-[2.5rem] overflow-hidden border-8 border-slate-50 shadow-md bg-slate-100 flex items-center justify-center relative">
-                  <User className="absolute w-20 h-20 text-slate-350" strokeWidth={1} />
-                  <div className="absolute inset-0 bg-brand-blue/5 flex items-center justify-center">
-                    <span className="font-display font-bold text-3xl text-brand-blue">S.K</span>
-                  </div>
+                  {founderPhoto ? (
+                    <EditableImage
+                      id="about.founder.photo"
+                      defaultSrc={founderPhoto}
+                      alt="Founder Portrait"
+                      label="Founder Portrait"
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <>
+                      <User className="absolute w-20 h-20 text-slate-350" strokeWidth={1} />
+                      <div className="absolute inset-0 bg-brand-blue/5 flex items-center justify-center">
+                        <EditableText
+                          id="about.founder.initials"
+                          label="Founder Initials"
+                          defaultText="S.K"
+                          className="font-display font-bold text-3xl text-brand-blue"
+                        />
+                      </div>
+                      {canEdit && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setActiveImageEdit({
+                              id: 'about.founder.photo',
+                              label: 'Founder Portrait Photo',
+                              defaultSrc: 'https://lh3.googleusercontent.com/d/10NdIV7FeIt5tIMhFOWKsiMuM-uyhI_Db',
+                            })
+                          }
+                          className="absolute bottom-3 left-3 z-30 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-950/90 hover:bg-slate-900 text-white border border-sky-400/60 text-[11px] font-semibold shadow-lg cursor-pointer"
+                        >
+                          <ImagePlus className="w-3.5 h-3.5 text-sky-400" />
+                          <span>Upload Photo</span>
+                        </button>
+                      )}
+                    </>
+                  )}
                 </div>
                 {/* Badge Overlay */}
-                <div className="absolute -bottom-4 -right-4 bg-brand-blue text-white w-20 h-20 rounded-full flex flex-col items-center justify-center border-4 border-white shadow-lg text-center p-2">
+                <div className="pointer-events-none absolute -bottom-4 -right-4 bg-brand-blue text-white w-20 h-20 rounded-full flex flex-col items-center justify-center border-4 border-white shadow-lg text-center p-2">
                   <Award className="w-5 h-5 text-brand-light-blue" />
                   <span className="text-[7px] font-bold uppercase tracking-widest block mt-0.5">FOUNDER</span>
                 </div>
@@ -378,13 +520,21 @@ export default function AboutPage() {
                 <div>
                   <h4 className="font-display text-[10px] font-bold text-slate-850 uppercase tracking-widest mb-4 flex items-center gap-2 justify-center md:justify-start">
                     <ClipboardList className="w-4 h-4 text-brand-blue" />
-                    Verified Credentials
+                    <EditableText
+                      id="about.founder.credentialsTitle"
+                      label="Founder Credentials Heading"
+                      defaultText="Verified Credentials"
+                    />
                   </h4>
                   <div className="grid sm:grid-cols-2 gap-2 text-left">
                     {credentialsList.map((cred, idx) => (
                       <div key={idx} className="flex gap-2 items-center text-xs text-slate-600 font-light">
                         <span className="w-1.5 h-1.5 rounded-full bg-brand-light-blue shrink-0" />
-                        <span>{cred}</span>
+                        <EditableText
+                          id={`about.founder.cred.${idx}`}
+                          label={`Founder Credential ${idx + 1}`}
+                          defaultText={cred}
+                        />
                       </div>
                     ))}
                   </div>
@@ -395,96 +545,242 @@ export default function AboutPage() {
 
           {/* Board Of Trustees & Key Advisors Grid */}
           <div className="space-y-8">
-            <div>
-              <h3 className="font-display font-bold text-slate-850 text-sm tracking-widest uppercase text-left border-b pb-4 border-slate-100 flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b pb-4 border-slate-100">
+              <h3 className="font-display font-bold text-slate-850 text-sm tracking-widest uppercase text-left flex items-center gap-2">
                 <Users className="w-4 h-4 text-brand-light-blue" />
-                Board Trustees &amp; Key Officers
+                <EditableText
+                  id="about.board.sectionTitle"
+                  label="Board Section Title"
+                  defaultText="Board Trustees & Key Officers"
+                />
               </h3>
+              {canEdit && (
+                <button
+                  type="button"
+                  onClick={handleAddBoardMember}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-blue hover:bg-blue-900 text-white text-xs font-semibold cursor-pointer transition-colors"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Board Member</span>
+                </button>
+              )}
             </div>
             
-            <div className="grid md:grid-cols-3 gap-6">
-              {/* Board Member 1 */}
-              <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm flex flex-col justify-between">
-                <div>
-                  <div className="w-12 h-12 rounded-2xl bg-brand-blue/5 flex items-center justify-center font-display font-bold text-brand-blue mb-4">
-                    M.R
-                  </div>
-                  <h4 className="font-display font-bold text-slate-900 text-sm tracking-wide uppercase">Michael Rodriguez</h4>
-                  <span className="text-[10px] text-brand-light-blue font-bold uppercase tracking-wider block mt-0.5">Board Chairman / Treasurer</span>
-                  <p className="text-slate-500 font-light text-xs leading-relaxed mt-3">
-                    Brings over 12 years of executive operations experience to oversee compliance, fiduciary structure, grant distributions, and strategic corporate alliances.
-                  </p>
-                </div>
+            {boardIds.length === 0 ? (
+              <div className="p-8 rounded-3xl border border-dashed border-slate-200 bg-white text-center text-xs text-slate-500">
+                No board members listed. {canEdit ? 'Click "Add Board Member" above to add one.' : ''}
               </div>
+            ) : (
+              <div className="grid md:grid-cols-3 gap-6">
+                {boardIds.map((memberId, idx) => {
+                  const defaults = DEFAULT_BOARD_MEMBERS[memberId] || {
+                    initials: 'B.M',
+                    name: 'Board Member',
+                    role: 'Board Trustee',
+                    bio: 'Click to edit board member bio and role.',
+                  };
+                  const photoOverride = activeSettings.imageOverrides[`about.board.${memberId}.photo`];
 
-              {/* Board Member 2 */}
-              <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm flex flex-col justify-between">
-                <div>
-                  <div className="w-12 h-12 rounded-2xl bg-brand-blue/5 flex items-center justify-center font-display font-bold text-brand-blue mb-4">
-                    S.J
-                  </div>
-                  <h4 className="font-display font-bold text-slate-900 text-sm tracking-wide uppercase">Sarah Jenkins, LCSW</h4>
-                  <span className="text-[10px] text-brand-light-blue font-bold uppercase tracking-wider block mt-0.5">Board Trustee / Clinical Liaison</span>
-                  <p className="text-slate-500 font-light text-xs leading-relaxed mt-3">
-                    Licensed Clinical Social Worker overseeing youth developmental safety, trauma-informed coaching alignments, and mental health gatekeeper standards compliance.
-                  </p>
-                </div>
+                  return (
+                    <div
+                      key={memberId}
+                      className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm flex flex-col justify-between relative group"
+                    >
+                      {canEdit && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveBoardMember(memberId)}
+                          title="Remove board member"
+                          className="absolute top-4 right-4 p-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 cursor-pointer z-20"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                      <div>
+                        <div className="flex items-center gap-3 mb-4">
+                          <div className="w-14 h-14 rounded-2xl bg-brand-blue/5 flex items-center justify-center font-display font-bold text-brand-blue overflow-hidden relative shrink-0 border border-slate-100">
+                            {photoOverride ? (
+                              <EditableImage
+                                id={`about.board.${memberId}.photo`}
+                                defaultSrc={photoOverride}
+                                alt={`Board member ${idx + 1} photo`}
+                                label={`Board Member ${idx + 1} Photo`}
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <EditableText
+                                id={`about.board.${memberId}.initials`}
+                                label={`Board Member ${idx + 1} Initials`}
+                                defaultText={defaults.initials}
+                                className="font-display font-bold text-brand-blue"
+                              />
+                            )}
+                          </div>
+                          {canEdit && !photoOverride && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setActiveImageEdit({
+                                  id: `about.board.${memberId}.photo`,
+                                  label: `Board Member ${idx + 1} Photo`,
+                                  defaultSrc: 'https://lh3.googleusercontent.com/d/10NdIV7FeIt5tIMhFOWKsiMuM-uyhI_Db',
+                                })
+                              }
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-medium text-slate-700 cursor-pointer"
+                            >
+                              <ImagePlus className="w-3 h-3 text-brand-blue" />
+                              <span>Photo</span>
+                            </button>
+                          )}
+                        </div>
+                        <EditableText
+                          id={`about.board.${memberId}.name`}
+                          as="h4"
+                          label={`Board Member ${idx + 1} Name`}
+                          defaultText={defaults.name}
+                          className="font-display font-bold text-slate-900 text-sm tracking-wide uppercase block"
+                        />
+                        <EditableText
+                          id={`about.board.${memberId}.role`}
+                          as="span"
+                          label={`Board Member ${idx + 1} Role`}
+                          defaultText={defaults.role}
+                          className="text-[10px] text-brand-light-blue font-bold uppercase tracking-wider block mt-0.5"
+                        />
+                        <EditableText
+                          id={`about.board.${memberId}.bio`}
+                          as="p"
+                          multiline
+                          label={`Board Member ${idx + 1} Bio`}
+                          defaultText={defaults.bio}
+                          className="text-slate-500 font-light text-xs leading-relaxed mt-3"
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
-
-              {/* Board Member 3 */}
-              <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm flex flex-col justify-between">
-                <div>
-                  <div className="w-12 h-12 rounded-2xl bg-brand-blue/5 flex items-center justify-center font-display font-bold text-brand-blue mb-4">
-                    M.T
-                  </div>
-                  <h4 className="font-display font-bold text-slate-900 text-sm tracking-wide uppercase">Marcus Thompson</h4>
-                  <span className="text-[10px] text-brand-light-blue font-bold uppercase tracking-wider block mt-0.5">Board Secretary &amp; Schools Liaison</span>
-                  <p className="text-slate-500 font-light text-xs leading-relaxed mt-3">
-                    Coordinates academic pathways, local school board alignments, and CMO casework intake operations across Bergen and Hudson counties.
-                  </p>
-                </div>
-              </div>
-            </div>
+            )}
           </div>
 
           {/* Our Coaches & Frontline Staff */}
           <div className="space-y-8 mt-16">
-            <div>
-              <h3 className="font-display font-bold text-slate-850 text-sm tracking-widest uppercase text-left border-b pb-4 border-slate-100 flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b pb-4 border-slate-100">
+              <h3 className="font-display font-bold text-slate-850 text-sm tracking-widest uppercase text-left flex items-center gap-2">
                 <Activity className="w-4 h-4 text-brand-light-blue" />
-                Frontline Coaches &amp; Staff
+                <EditableText
+                  id="about.staff.sectionTitle"
+                  label="Staff Section Title"
+                  defaultText="Frontline Coaches & Staff"
+                />
               </h3>
+              {canEdit && (
+                <button
+                  type="button"
+                  onClick={handleAddStaffMember}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-blue hover:bg-blue-900 text-white text-xs font-semibold cursor-pointer transition-colors"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Staff Member</span>
+                </button>
+              )}
             </div>
             
-            <div className="grid md:grid-cols-2 gap-6">
-              {/* Staff 1 */}
-              <div className="bg-slate-50/70 p-6 rounded-3xl border border-slate-100 shadow-sm flex gap-4 items-start">
-                <div className="w-14 h-14 rounded-2xl bg-brand-blue text-white flex items-center justify-center font-display font-bold shrink-0">
-                  D.V
-                </div>
-                <div>
-                  <h4 className="font-display font-bold text-slate-900 text-sm tracking-wide uppercase">Coach Derrick Vance</h4>
-                  <span className="text-[10px] text-brand-light-blue font-bold uppercase tracking-wider block mt-0.5">Head Boxing Trainer &amp; Safety Coach</span>
-                  <p className="text-slate-500 font-light text-xs leading-relaxed mt-2">
-                    USA Boxing certified trainer guiding youth through intense cardio drills, focus pads, and technique courses while tracking mental stamina and discipline.
-                  </p>
-                </div>
+            {staffIds.length === 0 ? (
+              <div className="p-8 rounded-3xl border border-dashed border-slate-200 bg-white text-center text-xs text-slate-500">
+                No staff members listed. {canEdit ? 'Click "Add Staff Member" above to add one.' : ''}
               </div>
+            ) : (
+              <div className="grid md:grid-cols-2 gap-6">
+                {staffIds.map((staffId, idx) => {
+                  const defaults = DEFAULT_STAFF_MEMBERS[staffId] || {
+                    initials: 'S.M',
+                    name: 'Coach / Staff Member',
+                    role: 'Youth Mentor & Coach',
+                    bio: 'Click to edit staff member bio and certifications.',
+                  };
+                  const photoOverride = activeSettings.imageOverrides[`about.staff.${staffId}.photo`];
 
-              {/* Staff 2 */}
-              <div className="bg-slate-50/70 p-6 rounded-3xl border border-slate-100 shadow-sm flex gap-4 items-start">
-                <div className="w-14 h-14 rounded-2xl bg-brand-blue text-white flex items-center justify-center font-display font-bold shrink-0">
-                  A.L
-                </div>
-                <div>
-                  <h4 className="font-display font-bold text-slate-900 text-sm tracking-wide uppercase">Coach Alex Logan</h4>
-                  <span className="text-[10px] text-brand-light-blue font-bold uppercase tracking-wider block mt-0.5">Youth Outreach Specialist &amp; Behavior Coach</span>
-                  <p className="text-slate-500 font-light text-xs leading-relaxed mt-2">
-                    Leads student mentor group huddles. Alex focuses on daily calendar routines, behavioral journals, and school-to-home consistency coordinates.
-                  </p>
-                </div>
+                  return (
+                    <div
+                      key={staffId}
+                      className="bg-slate-50/70 p-6 rounded-3xl border border-slate-100 shadow-sm flex gap-4 items-start relative"
+                    >
+                      {canEdit && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveStaffMember(staffId)}
+                          title="Remove staff member"
+                          className="absolute top-4 right-4 p-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 cursor-pointer z-20"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                      <div className="flex flex-col items-center gap-1.5 shrink-0">
+                        <div className="w-14 h-14 rounded-2xl bg-brand-blue text-white flex items-center justify-center font-display font-bold overflow-hidden relative">
+                          {photoOverride ? (
+                            <EditableImage
+                              id={`about.staff.${staffId}.photo`}
+                              defaultSrc={photoOverride}
+                              alt={`Staff member ${idx + 1} photo`}
+                              label={`Staff Member ${idx + 1} Photo`}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <EditableText
+                              id={`about.staff.${staffId}.initials`}
+                              label={`Staff Member ${idx + 1} Initials`}
+                              defaultText={defaults.initials}
+                              className="font-display font-bold text-white"
+                            />
+                          )}
+                        </div>
+                        {canEdit && !photoOverride && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setActiveImageEdit({
+                                id: `about.staff.${staffId}.photo`,
+                                label: `Staff Member ${idx + 1} Photo`,
+                                defaultSrc: 'https://lh3.googleusercontent.com/d/10NdIV7FeIt5tIMhFOWKsiMuM-uyhI_Db',
+                              })
+                            }
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
+                          >
+                            <ImagePlus className="w-3 h-3 text-brand-blue" />
+                            <span>Photo</span>
+                          </button>
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0 pr-6">
+                        <EditableText
+                          id={`about.staff.${staffId}.name`}
+                          as="h4"
+                          label={`Staff Member ${idx + 1} Name`}
+                          defaultText={defaults.name}
+                          className="font-display font-bold text-slate-900 text-sm tracking-wide uppercase block"
+                        />
+                        <EditableText
+                          id={`about.staff.${staffId}.role`}
+                          as="span"
+                          label={`Staff Member ${idx + 1} Role`}
+                          defaultText={defaults.role}
+                          className="text-[10px] text-brand-light-blue font-bold uppercase tracking-wider block mt-0.5"
+                        />
+                        <EditableText
+                          id={`about.staff.${staffId}.bio`}
+                          as="p"
+                          multiline
+                          label={`Staff Member ${idx + 1} Bio`}
+                          defaultText={defaults.bio}
+                          className="text-slate-500 font-light text-xs leading-relaxed mt-2"
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
-            </div>
+            )}
           </div>
 
         </div>

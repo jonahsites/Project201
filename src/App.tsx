@@ -19,9 +19,11 @@ import VanCampaignSection from './components/VanCampaignSection';
 
 import ConsoleWorkspace from './components/cms/ConsoleWorkspace';
 import CustomTemplatePage from './components/cms/CustomTemplatePage';
+import ThankYouPage from './components/ThankYouPage';
 import { EditableImage, EditableText } from './components/cms/Editable';
 import { useSiteContent } from './context/SiteContentContext';
 import { BUILTIN_PAGES } from './types/cms';
+import { trackPageView } from './lib/analytics';
 
 import { DonationCheckout } from './components/DonationCheckout';
 import { SoftGlowBackground } from './components/ui/SoftGlowBackground';
@@ -34,7 +36,7 @@ import {
   Star,
 } from 'lucide-react';
 
-const KNOWN_STATIC_ROUTES = new Set<string>([...BUILTIN_PAGES, 'console']);
+const KNOWN_STATIC_ROUTES = new Set<string>([...BUILTIN_PAGES, 'thank-you', 'console']);
 
 function getRawSlugFromUrl(): string {
   const path = window.location.pathname.replace(/^\/|\/$/g, '').toLowerCase();
@@ -79,6 +81,22 @@ export default function App() {
       window.history.pushState({ page: currentPage }, '', newUrl);
     }
   }, [currentPage]);
+
+  // Track SPA page navigation in Google Analytics (skip initial load handled by gtag config and skip /console)
+  const isFirstRouteRender = React.useRef(true);
+  useEffect(() => {
+    if (isFirstRouteRender.current) {
+      isFirstRouteRender.current = false;
+      return;
+    }
+    if (currentPage === 'console') return;
+    const pagePath = currentPage === 'home' ? '/' : `/${currentPage}`;
+    const pageTitle =
+      currentPage === 'thank-you'
+        ? 'Thank You | Project 201'
+        : `${getPageLabel(currentPage)} | Project 201`;
+    trackPageView(pagePath, pageTitle);
+  }, [currentPage, getPageLabel]);
 
   // Sync back from browser forward/back buttons
   useEffect(() => {
@@ -725,7 +743,7 @@ export default function App() {
     const hidden = isPageHidden(slug);
 
     // On live public site, hidden pages fall back gracefully
-    if (!embeddedInConsole && hidden && slug !== 'home') {
+    if (!embeddedInConsole && hidden && slug !== 'home' && slug !== 'thank-you') {
       return (
         <div className="pt-36 pb-24 text-center container mx-auto px-4 max-w-xl space-y-4">
           <h1 className="font-display text-3xl font-bold text-slate-900 uppercase">
@@ -774,6 +792,8 @@ export default function App() {
         return <MerchPage />;
       case 'contact':
         return <ContactPage />;
+      case 'thank-you':
+        return <ThankYouPage onNavigate={onNavigate} embeddedInConsole={embeddedInConsole} />;
       case 'home':
       default:
         return renderHomePage(onNavigate, embeddedInConsole);
@@ -840,6 +860,12 @@ export default function App() {
         isOpen={showCheckout}
         onClose={() => setShowCheckout(false)}
         initialAmount={selectedAmount}
+        onSuccessNavigate={(amt) => {
+          setShowCheckout(false);
+          const qs = amt ? `?amount=${encodeURIComponent(amt)}` : '';
+          window.history.pushState({ page: 'thank-you' }, '', `/thank-you${qs}`);
+          setCurrentPage('thank-you');
+        }}
       />
 
       {/* Floating Donate Assist button (kept in code but hidden for now) */}

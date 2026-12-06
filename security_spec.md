@@ -1,12 +1,13 @@
 # Firestore Security Specification (`/console` CMS)
 
 ## 1. Data Invariants
-1. **Admin-Only Mutations**: Only verified admins (`request.auth.token.email_verified == true` AND either listed in `/admins/{uid}` or matching an authorized admin email `jadovdav@gmail.com` or `shawn@project201.org`) may create, update, or delete documents in `site_settings`, `custom_pages`, `media_assets`, or `admins`.
+1. **Admin-Only Mutations**: Only verified admins (`request.auth.token.email_verified == true` AND either listed in `/admins/{uid}`, listed in `/admin_emails/{emailDocId}` with matching verified lowercase email, or matching an authorized bootstrap admin email `jadovdav@gmail.com` or `shawn@project201.org`) may create, update, or delete documents in `site_settings`, `custom_pages`, `media_assets`, `admins`, or `admin_emails`.
 2. **Public Website Read Isolation**:
    - `site_settings/{settingId}`: Public `get` is permitted only for `settingId == 'published'` (no blanket `list` for non-admins).
    - `custom_pages/{pageId}`: Public `get` and `list` are permitted only when `resource.data.published == true`. Draft/unpublished pages are readable only by admins.
    - `media_assets/{assetId}`: Public `get` and `list` are permitted only when `resource.data.isPublic == true`.
    - `admins/{adminUid}`: Strictly private to admins (`isAdmin()` or own `adminUid == request.auth.uid`); never publicly readable.
+   - `admin_emails/{inviteId}`: Strictly private to admins (`isAdmin()`) or self-check by verified user on their own `emailDocId(request.auth.token.email)`; never publicly readable or listable.
 3. **Immutable Ownership & Temporal Integrity**:
    - `createdAt` and `ownerId`/`uploadedBy`/`addedBy` are immutable after creation.
    - `createdAt` and `updatedAt` must equal `request.time`.
