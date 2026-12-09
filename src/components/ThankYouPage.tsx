@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { EditableImage, EditableText } from './cms/Editable';
 import { useSiteContent } from '../context/SiteContentContext';
-import { trackDonationConversion } from '../lib/analytics';
+import { trackAdsConversion, trackDonationConversion } from '../lib/analytics';
 
 interface ThankYouPageProps {
   onNavigate: (page: string) => void;
@@ -22,7 +22,9 @@ export default function ThankYouPage({
 }: ThankYouPageProps) {
   const { activeSettings } = useSiteContent();
   const [copiedUrl, setCopiedUrl] = useState(false);
-  const trackedRef = useRef(false);
+  const gaTrackedRef = useRef(false);
+  const adsTrackedRef = useRef(false);
+  const transactionIdRef = useRef(`p201-${Date.now()}`);
 
   const searchParams =
     typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
@@ -32,12 +34,22 @@ export default function ThankYouPage({
   const adsSendTo = activeSettings.textOverrides['analytics.adsConversionSendTo'] || '';
 
   useEffect(() => {
-    if (embeddedInConsole || trackedRef.current) return;
-    trackedRef.current = true;
+    if (embeddedInConsole || gaTrackedRef.current) return;
+    gaTrackedRef.current = true;
     trackDonationConversion({
       amount: parsedAmount,
-      adsConversionSendTo: adsSendTo,
+      transactionId: transactionIdRef.current,
       source: 'thank_you_page',
+    });
+  }, [embeddedInConsole, parsedAmount]);
+
+  useEffect(() => {
+    if (embeddedInConsole || adsTrackedRef.current || !adsSendTo.trim()) return;
+    adsTrackedRef.current = true;
+    trackAdsConversion({
+      sendTo: adsSendTo,
+      amount: parsedAmount,
+      transactionId: transactionIdRef.current,
     });
   }, [embeddedInConsole, parsedAmount, adsSendTo]);
 

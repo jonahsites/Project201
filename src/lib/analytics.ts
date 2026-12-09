@@ -18,29 +18,46 @@ export function trackPageView(pagePath: string, pageTitle?: string) {
 export function trackDonationConversion(options?: {
   amount?: number;
   transactionId?: string;
-  adsConversionSendTo?: string;
   source?: string;
 }) {
   if (typeof window === 'undefined' || typeof window.gtag !== 'function') return;
-  const value =
-    typeof options?.amount === 'number' && Number.isFinite(options.amount) && options.amount > 0
-      ? options.amount
-      : 50;
+  const hasKnownAmount =
+    typeof options?.amount === 'number' && Number.isFinite(options.amount) && options.amount > 0;
 
-  window.gtag('event', 'donation_completed', {
-    currency: 'USD',
-    value,
+  const params: Record<string, unknown> = {
     transaction_id: options?.transactionId || `p201-${Date.now()}`,
     source: options?.source || 'thank_you_page',
-  });
+  };
 
-  const adsSendTo = (options?.adsConversionSendTo || '').trim();
-  if (adsSendTo) {
-    window.gtag('event', 'conversion', {
-      send_to: adsSendTo,
-      value,
-      currency: 'USD',
-      transaction_id: options?.transactionId || `p201-${Date.now()}`,
-    });
+  if (hasKnownAmount) {
+    params.currency = 'USD';
+    params.value = options!.amount;
   }
+
+  window.gtag('event', 'donation_completed', params);
+}
+
+export function trackAdsConversion(options: {
+  sendTo: string;
+  amount?: number;
+  transactionId?: string;
+}) {
+  if (typeof window === 'undefined' || typeof window.gtag !== 'function') return;
+  const adsSendTo = options.sendTo.trim();
+  if (!adsSendTo) return;
+
+  const hasKnownAmount =
+    typeof options.amount === 'number' && Number.isFinite(options.amount) && options.amount > 0;
+
+  const params: Record<string, unknown> = {
+    send_to: adsSendTo,
+    transaction_id: options.transactionId || `p201-${Date.now()}`,
+  };
+
+  if (hasKnownAmount) {
+    params.currency = 'USD';
+    params.value = options.amount;
+  }
+
+  window.gtag('event', 'conversion', params);
 }
